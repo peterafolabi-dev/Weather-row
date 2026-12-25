@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="WeatherNow — a clear, responsive seven-day city weather dashboard.">
-  <meta name="theme-color" content="#071a35">
-  <title>WeatherNow | City Weather Dashboard</title>
+  <meta name="description" content="WeatherNow gives you live weather conditions and a seven-day forecast for cities around the world.">
+  <meta name="theme-color" content="#081426">
+  <title>WeatherNow — Live Weather, Clearly</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -13,48 +13,64 @@
   <script src="script.js" defer></script>
 </head>
 <body>
-  <div class="shell">
+  <div class="app-shell">
     <header class="topbar">
-      <a class="brand" href="#" aria-label="WeatherNow home"><span class="brand-icon" aria-hidden="true">☀</span><span>weather<span class="accent">now</span></span></a>
-      <form class="search" id="weather-search">
-        <label class="sr-only" for="city-search">Search for a city</label>
-        <span class="search-icon" aria-hidden="true">⌕</span>
-        <input id="city-search" name="city" type="search" placeholder="Search a city..." autocomplete="off">
-        <button type="submit">Search <span aria-hidden="true">↗</span></button>
-      </form>
+      <a class="brand" href="#" aria-label="WeatherNow home"><span class="brand-mark" aria-hidden="true">✳</span><span>weather<span class="brand-accent">now</span></span></a>
+      <div class="top-actions">
+        <form class="search" id="weather-search" role="search">
+          <label class="sr-only" for="city-search">Search for a city</label>
+          <span class="search-symbol" aria-hidden="true">⌕</span>
+          <input id="city-search" name="city" type="search" placeholder="Search any city..." autocomplete="off" required>
+          <button type="submit">Search <span aria-hidden="true">↗</span></button>
+        </form>
+        <button class="location-button" id="location-button" type="button" aria-label="Use my current location" title="Use my location">◎ <span>My location</span></button>
+      </div>
     </header>
+
     <main>
-      <section class="current-card" aria-labelledby="current-heading">
-        <div class="ambient" aria-hidden="true"></div>
-        <div class="current-copy">
-          <p class="eyebrow"><span class="live-dot"></span> CURRENT WEATHER</p>
-          <h1 id="current-heading">Lagos, Nigeria</h1>
-          <p class="date">Thursday, 25 December <span>·</span> Local forecast</p>
-          <p class="temperature">28<span>°</span></p>
-          <p class="condition">Partly cloudy</p>
-          <p class="feels">Feels like 31°C</p>
-        </div>
-        <div class="weather-art" aria-hidden="true"><span class="sun"></span><span class="cloud"></span><span class="sparkle">✦</span></div>
-        <div class="stats" aria-label="Current weather details">
-          <div class="stat"><span class="stat-icon" aria-hidden="true">↗</span><div><span>Wind speed</span><strong>12 <small>km/h</small></strong></div></div>
-          <div class="stat"><span class="stat-icon" aria-hidden="true">◌</span><div><span>Humidity</span><strong>76<small>%</small></strong></div></div>
+      <section class="intro-row">
+        <div><p class="eyebrow">YOUR WEATHER, AT A GLANCE</p><h1>Know before you go.</h1><p class="intro-copy">Live conditions and the forecast for wherever life takes you.</p></div>
+        <div class="unit-switch" role="group" aria-label="Temperature unit">
+          <button type="button" class="unit-button active" data-unit="celsius" aria-pressed="true">°C</button>
+          <button type="button" class="unit-button" data-unit="fahrenheit" aria-pressed="false">°F</button>
         </div>
       </section>
-      <section class="forecast" aria-labelledby="forecast-heading">
-        <div class="section-heading"><div><p class="eyebrow">PLAN AHEAD</p><h2 id="forecast-heading">7-day forecast</h2></div><span class="sample-label">SAMPLE DATA <span aria-hidden="true">↗</span></span></div>
-        <div class="forecast-grid">
-          <article class="forecast-card"><h3>FRI</h3><span class="forecast-icon" aria-hidden="true">☀️</span><p class="condition-label">Sunny</p><p class="high">32°</p><p class="low">24°</p></article>
-          <article class="forecast-card"><h3>SAT</h3><span class="forecast-icon" aria-hidden="true">☁️</span><p class="condition-label">Cloudy</p><p class="high">31°</p><p class="low">23°</p></article>
-          <article class="forecast-card"><h3>SUN</h3><span class="forecast-icon" aria-hidden="true">🌤️</span><p class="condition-label">Partly cloudy</p><p class="high">30°</p><p class="low">22°</p></article>
-          <article class="forecast-card"><h3>MON</h3><span class="forecast-icon" aria-hidden="true">🌧️</span><p class="condition-label">Showers</p><p class="high">29°</p><p class="low">22°</p></article>
-          <article class="forecast-card"><h3>TUE</h3><span class="forecast-icon" aria-hidden="true">⛅</span><p class="condition-label">Cloudy</p><p class="high">30°</p><p class="low">23°</p></article>
-          <article class="forecast-card"><h3>WED</h3><span class="forecast-icon" aria-hidden="true">☀️</span><p class="condition-label">Sunny</p><p class="high">33°</p><p class="low">24°</p></article>
-          <article class="forecast-card"><h3>THU</h3><span class="forecast-icon" aria-hidden="true">🌦️</span><p class="condition-label">Light rain</p><p class="high">28°</p><p class="low">22°</p></article>
+
+      <p class="status-message" id="status-message" role="status" aria-live="polite">Getting the latest weather…</p>
+
+      <section class="weather-layout" aria-label="Weather overview">
+        <article class="current-card">
+          <div class="card-glow" aria-hidden="true"></div>
+          <div class="current-top"><div><p class="eyebrow"><span class="live-dot"></span> CURRENT WEATHER</p><h2 id="current-city">Lagos, Nigeria</h2><p class="local-date" id="local-date">Local time and conditions</p></div><span class="live-pill">LIVE DATA</span></div>
+          <div class="current-main">
+            <div><p class="temperature" id="temperature">--<span>°</span></p><p class="condition" id="condition">Loading conditions</p><p class="feels" id="feels-like">Feels like --°</p></div>
+            <div class="weather-visual" id="weather-visual" aria-hidden="true">🌤️</div>
+          </div>
+          <div class="metrics">
+            <div class="metric"><span class="metric-icon" aria-hidden="true">◉</span><div><span>Feels like</span><strong id="metric-feels">--°</strong></div></div>
+            <div class="metric"><span class="metric-icon" aria-hidden="true">≋</span><div><span>Wind speed</span><strong id="wind-speed">--</strong></div></div>
+            <div class="metric"><span class="metric-icon" aria-hidden="true">◌</span><div><span>Humidity</span><strong id="humidity">--%</strong></div></div>
+            <div class="metric"><span class="metric-icon" aria-hidden="true">☂</span><div><span>Rain chance</span><strong id="rain-chance">--%</strong></div></div>
+          </div>
+        </article>
+
+        <aside class="side-card">
+          <div class="side-heading"><div><p class="eyebrow">AT A GLANCE</p><h2>Today’s outlook</h2></div><span class="sun-icon" aria-hidden="true">☼</span></div>
+          <div class="outlook-row"><span class="outlook-icon" aria-hidden="true">↑</span><div><span>Sunrise</span><strong id="sunrise">--:--</strong></div></div>
+          <div class="outlook-row"><span class="outlook-icon sunset" aria-hidden="true">↓</span><div><span>Sunset</span><strong id="sunset">--:--</strong></div></div>
+          <div class="outlook-note"><span class="note-dot"></span><p id="outlook-note">Your local forecast will appear here.</p></div>
+        </aside>
+      </section>
+
+      <section class="forecast-section" aria-labelledby="forecast-heading">
+        <div class="section-heading"><div><p class="eyebrow">THE WEEK AHEAD</p><h2 id="forecast-heading">7-day forecast</h2></div><p class="section-hint">Daily high and low temperatures</p></div>
+        <div class="forecast-grid" id="forecast-grid" aria-live="polite">
+          <article class="forecast-card skeleton"></article><article class="forecast-card skeleton"></article><article class="forecast-card skeleton"></article><article class="forecast-card skeleton"></article><article class="forecast-card skeleton"></article><article class="forecast-card skeleton"></article><article class="forecast-card skeleton"></article>
         </div>
       </section>
     </main>
-    <footer class="footer"><span aria-hidden="true">✳</span><p>WeatherNow <span>·</span> A clearer look at the days ahead.</p><small>SKILLME · WEEK 01</small></footer>
-    <p class="feedback" id="search-feedback" role="status" aria-live="polite"></p>
+
+    <footer class="footer"><a class="footer-brand" href="#">weather<span>now</span></a><p>Clear skies. Clear decisions.</p><span class="data-credit">Weather data by Open-Meteo</span></footer>
   </div>
 </body>
 </html>
