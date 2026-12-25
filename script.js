@@ -56,7 +56,7 @@ function displayWind(value) {
 
 function formatTime(value, timezone) {
   if (!value) return "--:--";
-  return new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit", timeZone: timezone }).format(new Date(value));
+  return value ? value.slice(11, 16) : "--:--";
 }
 
 function setStatus(message, isError = false) {
@@ -108,14 +108,15 @@ function renderWeather() {
   const feels = displayTemperature(current.apparent_temperature);
   const cityParts = [latestPlace.name, latestPlace.admin1, latestPlace.country].filter((part, index, all) => part && all.indexOf(part) === index);
   elements.city.textContent = cityParts.join(", ");
-  elements.date.textContent = new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: timezone }).format(new Date(current.time));
+  const dateLabel = new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(`${current.time.slice(0, 10)}T12:00:00Z`));
+  elements.date.textContent = `${dateLabel} · ${current.time.slice(11, 16)} local time`;
   elements.temperature.innerHTML = `${temp}<span>°</span>`;
   elements.condition.textContent = description;
   elements.feels.textContent = `Feels like ${feels}°${unit === "fahrenheit" ? "F" : "C"}`;
   elements.metricFeels.textContent = `${feels}°${unit === "fahrenheit" ? "F" : "C"}`;
   elements.wind.textContent = displayWind(current.wind_speed_10m);
   elements.humidity.textContent = `${current.relative_humidity_2m}%`;
-  const currentHour = new Date(current.time).getHours();
+  const currentHour = Number(current.time.slice(11, 13));
   const rainChance = hourly?.precipitation_probability?.[currentHour] ?? daily.precipitation_probability_max[0] ?? 0;
   elements.rain.textContent = `${rainChance}%`;
   elements.visual.textContent = icon;
