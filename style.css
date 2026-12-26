@@ -13,6 +13,8 @@
   --line: #c9dbea;
   --accent: #ffc53d;
   --link: #0f4c9c;
+  --plan: #ffe9ae;
+  --plan-muted: #5f4a14;
   --gap: 12px;
   --radius: 16px;
 }
@@ -41,11 +43,14 @@ button:disabled { cursor: default; }
 .hero { overflow: hidden; color: #fff; background: linear-gradient(var(--sky-top), var(--sky-bottom)); }
 .topbar { display: flex; align-items: center; gap: var(--gap); padding-block: 22px; }
 .brand { margin-right: auto; color: #fff; font-size: 1.4rem; font-weight: 800; letter-spacing: -.02em; text-decoration: none; }
-.search-form { display: flex; flex: 0 1 420px; padding: 4px; border-radius: 999px; background: #fff; }
+.search-form { position: relative; z-index: 5; display: flex; flex: 0 1 420px; padding: 4px; border-radius: 999px; background: #fff; }
 .search-form:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
 .search-form input { flex: 1; padding: 0 16px; border: 0; outline: 0; background: none; color: var(--ink); }
 .search-form input::placeholder { color: var(--muted); }
 .search-form button { background: var(--accent); color: var(--ink); }
+.suggestions { position: absolute; top: calc(100% + 8px); left: 0; right: 0; margin: 0; padding: 6px; border-radius: var(--radius); background: #fff; color: var(--ink); list-style: none; box-shadow: 0 12px 30px #0a163455; }
+.suggestion { padding: 11px 14px; border-radius: 10px; cursor: pointer; }
+.suggestion:hover, .suggestion[aria-selected="true"] { background: var(--panel); }
 .location-button { border: 1px solid #ffffff80; background: none; color: #fff; }
 .location-button:hover { background: #ffffff26; }
 
@@ -81,10 +86,10 @@ button:disabled { cursor: default; }
 .quick-cities { display: flex; flex-wrap: wrap; gap: 8px; margin-right: auto; }
 .quick-cities button, .refresh-button { background: var(--panel); color: var(--link); }
 .quick-cities button:hover, .refresh-button:hover { background: var(--line); }
-.refresh-button:disabled { color: var(--muted); }
+.toolbar button:disabled:not([aria-pressed="true"]) { color: var(--muted); }
 .unit-control { display: flex; border-radius: 999px; background: var(--panel); }
 .unit-button { background: none; color: var(--muted); }
-.unit-button.active { background: var(--ink); color: #fff; }
+.unit-button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .status-message { margin-top: 12px; color: var(--muted); }
 .status-message.error { color: #b3261e; font-weight: 600; }
 
@@ -103,11 +108,29 @@ h2 { margin-bottom: 16px; font-size: 1.5rem; line-height: 1.2; letter-spacing: -
 .forecast-temps .low { margin-left: 4px; color: var(--muted); }
 .today .low { color: #d5e6f8; }
 
-.hourly-row { gap: 0; }
-.hour-card { display: flex; flex: 1 0 88px; flex-direction: column; align-items: center; gap: 6px; padding: 14px 6px; border-block: 1px solid var(--line); }
-.hour-time, .hour-rain { color: var(--muted); font-size: .875rem; }
+/* ---------- Day planner ---------- */
+.planner { margin-top: 28px; padding-block: 36px 28px; background: var(--plan); }
+.planner-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--gap) 24px; }
+.planner-top h2 { margin: 0; }
+.activities { display: flex; flex-wrap: wrap; gap: 8px; }
+.activities button { background: #fff; color: var(--ink); }
+.activities button:hover { background: #fff8e4; }
+.activities button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.plan { margin-top: 24px; }
+.plan-title { font-size: 1.15rem; font-weight: 600; }
+.plan-answer { font-size: clamp(2.6rem, 8vw, 5rem); font-weight: 800; line-height: 1.05; letter-spacing: -.03em; }
+.plan-reason { margin-top: 10px; color: var(--plan-muted); }
+.hourly-heading { margin: 28px 0 10px; font-size: 1rem; }
+.hourly-row { gap: 4px; scrollbar-color: #c9a94f transparent; }
+.hour-card { display: flex; flex: 1 0 76px; flex-direction: column; align-items: center; gap: 5px; padding: 12px 4px; border-radius: var(--radius); }
+.hour-card.best { background: #fff; }
+.hour-time, .hour-rain { color: var(--plan-muted); font-size: .875rem; }
 .hour-icon { font-size: 1.7rem; line-height: 1.2; }
 .hour-temp { font-size: 1.2rem; }
+.score-bar { width: 30px; height: 60px; margin-top: 4px; }
+.score-bar rect { fill: #c9a94f; }
+.best .score-bar rect { fill: var(--link); }
+.hour-score { font-weight: 700; }
 
 /* ---------- Sun times and details ---------- */
 .lower { display: flex; flex-wrap: wrap; gap: 40px; }
@@ -139,5 +162,14 @@ h2 { margin-bottom: 16px; font-size: 1.5rem; line-height: 1.2; letter-spacing: -
   .art-clouds path:last-child { display: none; }
   .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .forecast-card { flex-basis: 116px; }
-  .hour-card { flex-basis: 78px; }
+  .hour-card { flex-basis: 72px; }
+}
+
+/* ---------- Gentle movement, only for visitors who allow it ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .art-clouds { animation: drift 9s ease-in-out infinite alternate; }
+  .art-rain { animation: fall .9s linear infinite; }
+  .art-snow { animation: fall 3.5s linear infinite; }
+  @keyframes drift { to { transform: translateX(-16px); } }
+  @keyframes fall { 0% { transform: translate(8px, -20px); opacity: 0; } 30%, 70% { opacity: 1; } 100% { transform: translate(-8px, 20px); opacity: 0; } }
 }

@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="WeatherNow shows live weather conditions and a 7-day forecast for cities around the world.">
+  <meta name="description" content="WeatherNow shows live weather for cities around the world and works out the best time to walk, run, dry laundry or have a picnic.">
   <meta name="theme-color" content="#0f4c9c">
   <title>WeatherNow: City Weather Dashboard</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
@@ -20,8 +21,9 @@
       <a class="brand" href="#">WeatherNow</a>
       <form class="search-form" id="weather-search" role="search">
         <label class="sr-only" for="city-search">Search for a city</label>
-        <input id="city-search" name="city" type="search" placeholder="Search for a city" autocomplete="off" required>
+        <input id="city-search" name="city" type="text" placeholder="Search for a city" autocomplete="off" required role="combobox" aria-expanded="false" aria-controls="suggestions" aria-autocomplete="list">
         <button type="submit">Search</button>
+        <ul class="suggestions" id="suggestions" role="listbox" aria-label="Matching cities" hidden></ul>
       </form>
       <button class="location-button" id="location-button" type="button">My location</button>
     </header>
@@ -76,15 +78,104 @@
         <button type="button" data-city="Tokyo">Tokyo</button>
         <button type="button" data-city="Dubai">Dubai</button>
       </nav>
-      <!-- The unit buttons switch on once live data has loaded -->
+      <!-- These buttons switch on once live data has loaded -->
       <div class="unit-control" role="group" aria-label="Temperature unit">
-        <button class="unit-button active" type="button" data-unit="celsius" aria-pressed="true" disabled>°C</button>
+        <button class="unit-button" type="button" data-unit="celsius" aria-pressed="true" disabled>°C</button>
         <button class="unit-button" type="button" data-unit="fahrenheit" aria-pressed="false" disabled>°F</button>
       </div>
       <button class="refresh-button" id="refresh-button" type="button">Refresh</button>
+      <button class="refresh-button" id="share-button" type="button" disabled>Share</button>
     </div>
     <p class="status-message" id="status-message" role="status">Showing sample data</p>
+  </div>
 
+  <section class="planner" aria-labelledby="planner-heading">
+    <div class="wrap">
+      <div class="planner-top">
+        <h2 id="planner-heading">When should I go out?</h2>
+        <div class="activities" role="group" aria-label="Choose an activity">
+          <button type="button" data-activity="walk" aria-pressed="true" disabled>Walk</button>
+          <button type="button" data-activity="run" aria-pressed="false" disabled>Run</button>
+          <button type="button" data-activity="laundry" aria-pressed="false" disabled>Dry laundry</button>
+          <button type="button" data-activity="picnic" aria-pressed="false" disabled>Picnic</button>
+        </div>
+      </div>
+      <div class="plan" aria-live="polite">
+        <p class="plan-title" id="plan-title">Best time for a walk</p>
+        <p class="plan-answer" id="plan-answer">9 AM to 11 AM</p>
+        <p class="plan-reason" id="plan-reason">10% chance of rain, feels like 31°C, wind 12 km/h. Score 84 out of 100.</p>
+      </div>
+      <h3 class="hourly-heading" id="hourly-heading">Next 24 hours, scored out of 100</h3>
+      <div class="hourly-row" id="hourly-row" tabindex="0" role="group" aria-labelledby="hourly-heading">
+        <article class="hour-card best">
+          <span class="hour-time">9 AM</span>
+          <span class="hour-icon" aria-hidden="true">⛅</span>
+          <strong class="hour-temp">29°</strong>
+          <span class="hour-rain">10% rain</span>
+          <svg class="score-bar" viewBox="0 0 30 60" aria-hidden="true"><rect x="0" y="8.4" width="30" height="51.6" rx="3"/></svg>
+          <span class="hour-score" role="img" aria-label="Score 86">86</span>
+        </article>
+        <article class="hour-card best">
+          <span class="hour-time">10 AM</span>
+          <span class="hour-icon" aria-hidden="true">⛅</span>
+          <strong class="hour-temp">30°</strong>
+          <span class="hour-rain">10% rain</span>
+          <svg class="score-bar" viewBox="0 0 30 60" aria-hidden="true"><rect x="0" y="10.8" width="30" height="49.2" rx="3"/></svg>
+          <span class="hour-score" role="img" aria-label="Score 82">82</span>
+        </article>
+        <article class="hour-card">
+          <span class="hour-time">11 AM</span>
+          <span class="hour-icon" aria-hidden="true">🌤️</span>
+          <strong class="hour-temp">31°</strong>
+          <span class="hour-rain">5% rain</span>
+          <svg class="score-bar" viewBox="0 0 30 60" aria-hidden="true"><rect x="0" y="16.2" width="30" height="43.8" rx="3"/></svg>
+          <span class="hour-score" role="img" aria-label="Score 73">73</span>
+        </article>
+        <article class="hour-card">
+          <span class="hour-time">12 PM</span>
+          <span class="hour-icon" aria-hidden="true">🌤️</span>
+          <strong class="hour-temp">32°</strong>
+          <span class="hour-rain">5% rain</span>
+          <svg class="score-bar" viewBox="0 0 30 60" aria-hidden="true"><rect x="0" y="24.6" width="30" height="35.4" rx="3"/></svg>
+          <span class="hour-score" role="img" aria-label="Score 59">59</span>
+        </article>
+        <article class="hour-card">
+          <span class="hour-time">1 PM</span>
+          <span class="hour-icon" aria-hidden="true">☀️</span>
+          <strong class="hour-temp">32°</strong>
+          <span class="hour-rain">5% rain</span>
+          <svg class="score-bar" viewBox="0 0 30 60" aria-hidden="true"><rect x="0" y="26.4" width="30" height="33.6" rx="3"/></svg>
+          <span class="hour-score" role="img" aria-label="Score 56">56</span>
+        </article>
+        <article class="hour-card">
+          <span class="hour-time">2 PM</span>
+          <span class="hour-icon" aria-hidden="true">☀️</span>
+          <strong class="hour-temp">32°</strong>
+          <span class="hour-rain">5% rain</span>
+          <svg class="score-bar" viewBox="0 0 30 60" aria-hidden="true"><rect x="0" y="23.4" width="30" height="36.6" rx="3"/></svg>
+          <span class="hour-score" role="img" aria-label="Score 61">61</span>
+        </article>
+        <article class="hour-card">
+          <span class="hour-time">3 PM</span>
+          <span class="hour-icon" aria-hidden="true">🌤️</span>
+          <strong class="hour-temp">31°</strong>
+          <span class="hour-rain">10% rain</span>
+          <svg class="score-bar" viewBox="0 0 30 60" aria-hidden="true"><rect x="0" y="18.6" width="30" height="41.4" rx="3"/></svg>
+          <span class="hour-score" role="img" aria-label="Score 69">69</span>
+        </article>
+        <article class="hour-card">
+          <span class="hour-time">4 PM</span>
+          <span class="hour-icon" aria-hidden="true">⛅</span>
+          <strong class="hour-temp">30°</strong>
+          <span class="hour-rain">15% rain</span>
+          <svg class="score-bar" viewBox="0 0 30 60" aria-hidden="true"><rect x="0" y="15.0" width="30" height="45.0" rx="3"/></svg>
+          <span class="hour-score" role="img" aria-label="Score 75">75</span>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <div class="content wrap">
     <section class="block" aria-labelledby="forecast-heading">
       <h2 id="forecast-heading">7-day forecast</h2>
       <div class="forecast-row" id="forecast-row" tabindex="0" role="group" aria-labelledby="forecast-heading">
@@ -129,60 +220,6 @@
           <span class="forecast-icon" aria-hidden="true">🌤️</span>
           <p class="forecast-condition">Mainly clear</p>
           <p class="forecast-temps"><span class="high">32°</span> <span class="low">24°</span></p>
-        </article>
-      </div>
-    </section>
-
-    <section class="block" aria-labelledby="hourly-heading">
-      <h2 id="hourly-heading">Next 24 hours</h2>
-      <div class="hourly-row" id="hourly-row" tabindex="0" role="group" aria-labelledby="hourly-heading">
-        <article class="hour-card">
-          <span class="hour-time">Now</span>
-          <span class="hour-icon" aria-hidden="true">⛅</span>
-          <strong class="hour-temp">29°</strong>
-          <span class="hour-rain">10% rain</span>
-        </article>
-        <article class="hour-card">
-          <span class="hour-time">10 AM</span>
-          <span class="hour-icon" aria-hidden="true">⛅</span>
-          <strong class="hour-temp">30°</strong>
-          <span class="hour-rain">10% rain</span>
-        </article>
-        <article class="hour-card">
-          <span class="hour-time">11 AM</span>
-          <span class="hour-icon" aria-hidden="true">🌤️</span>
-          <strong class="hour-temp">31°</strong>
-          <span class="hour-rain">5% rain</span>
-        </article>
-        <article class="hour-card">
-          <span class="hour-time">12 PM</span>
-          <span class="hour-icon" aria-hidden="true">🌤️</span>
-          <strong class="hour-temp">32°</strong>
-          <span class="hour-rain">5% rain</span>
-        </article>
-        <article class="hour-card">
-          <span class="hour-time">1 PM</span>
-          <span class="hour-icon" aria-hidden="true">☀️</span>
-          <strong class="hour-temp">32°</strong>
-          <span class="hour-rain">5% rain</span>
-        </article>
-        <article class="hour-card">
-          <span class="hour-time">2 PM</span>
-          <span class="hour-icon" aria-hidden="true">☀️</span>
-          <strong class="hour-temp">32°</strong>
-          <span class="hour-rain">5% rain</span>
-        </article>
-        <article class="hour-card">
-          <span class="hour-time">3 PM</span>
-          <span class="hour-icon" aria-hidden="true">🌤️</span>
-          <strong class="hour-temp">31°</strong>
-          <span class="hour-rain">10% rain</span>
-        </article>
-        <article class="hour-card">
-          <span class="hour-time">4 PM</span>
-          <span class="hour-icon" aria-hidden="true">⛅</span>
-          <strong class="hour-temp">30°</strong>
-          <span class="hour-rain">15% rain</span>
         </article>
       </div>
     </section>
