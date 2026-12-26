@@ -477,6 +477,13 @@ document.querySelectorAll("[data-activity]").forEach(button => button.addEventLi
 byId("refresh-button").addEventListener("click", () => (place ? loadWeather(place) : start()));
 byId("share-button").addEventListener("click", share);
 
+// The browser gives a number for each reason a location request can fail.
+const locationProblems = {
+  1: "Location is blocked for this site. Allow it in your browser's site settings, or search for a city.",
+  2: "Your device couldn't find your location. Check that location is turned on, or search for a city.",
+  3: "Finding your location took too long. Try again, or search for a city."
+};
+
 byId("location-button").addEventListener("click", () => {
   const button = byId("location-button");
   if (!navigator.geolocation) return setStatus("Your browser can't share a location. Search for a city instead.", true);
@@ -487,11 +494,11 @@ byId("location-button").addEventListener("click", () => {
       button.disabled = false;
       loadWeather({ name: "Your location", latitude: coords.latitude, longitude: coords.longitude, isPrivate: true });
     },
-    () => {
+    error => {
       button.disabled = false;
-      setStatus("We couldn't get your location. Search for a city instead.", true);
+      setStatus(locationProblems[error.code] || locationProblems[2], true);
     },
-    { timeout: 10000, maximumAge: 300000 }
+    { timeout: 20000, maximumAge: 600000 }
   );
 });
 
