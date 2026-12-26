@@ -1,28 +1,29 @@
 # WeatherNow — Live Weather Dashboard
 
-A responsive weather dashboard built with semantic HTML, modern CSS and vanilla JavaScript. The Week 1 layout has been extended into a working weather experience with live data.
+WeatherNow is a responsive weather experience built with semantic HTML, modern CSS and vanilla JavaScript. It turns live forecast data into a clear, approachable dashboard for planning the day.
 
-## Features
-- Search for cities around the world using Open-Meteo geocoding.
-- Live current conditions: temperature, apparent temperature, humidity and wind speed.
-- Seven-day forecast with daily high/low temperatures and weather conditions.
-- Celsius/Fahrenheit display toggle.
-- Optional browser geolocation for local weather.
-- Sunrise, sunset and precipitation probability.
-- Loading, empty-result and request-error feedback.
-- Responsive layout, keyboard focus states and reduced-motion support.
+## Experience
+- Live current conditions with temperature, feels-like temperature, humidity, wind and rain probability.
+- Search for cities around the world, plus one-tap popular city shortcuts.
+- Optional browser geolocation, requested only after the visitor selects **My location**.
+- Scrollable 24-hour outlook with hourly temperature, weather condition and precipitation probability.
+- Seven-day forecast with daily highs, lows and conditions.
+- Celsius and Fahrenheit temperature display.
+- UV index, cloud cover, atmospheric pressure, sunrise and sunset.
+- Refresh control, loading feedback and clear error states.
+- Responsive layouts, semantic landmarks, keyboard focus styles and reduced-motion support.
 
-## Built with
+## Technology
 - HTML5
-- CSS3 (custom properties, Grid, Flexbox and responsive media queries)
-- Vanilla JavaScript (Fetch API, async/await and Intl formatting)
-- [Open-Meteo](https://open-meteo.com/) weather and geocoding APIs
+- CSS3: custom properties, Grid, Flexbox and responsive media queries
+- Vanilla JavaScript: Fetch API, async/await and Intl date/time formatting
+- [Open-Meteo](https://open-meteo.com/) forecast and geocoding APIs
 
 ## Run locally
-Open `index.html` in a browser, or serve the folder with a local development server. The app uses public Open-Meteo endpoints and does not require an API key.
+Open `index.html` in a browser or serve the folder with a local development server. Open-Meteo's public endpoints do not require an API key.
 
 ## Data and privacy
-Weather information is retrieved from Open-Meteo when a city is searched. The browser only requests location access after the user selects **My location**; coordinates are used to request weather and are not stored by this app. Location access requires HTTPS or localhost.
+Weather data is requested from Open-Meteo when the page loads or a visitor searches for a place. Browser location permission is requested only after the visitor clicks **My location**. Coordinates are used for the weather request and are not stored by this app. Geolocation requires HTTPS or localhost.
 
 ## Author
 Afolabi Peter
