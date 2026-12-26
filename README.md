@@ -7,11 +7,13 @@ WeatherNow is a responsive weather experience built with semantic HTML, modern C
 - Search for cities around the world, plus one-tap popular city shortcuts.
 - Optional browser geolocation, requested only after the visitor selects **My location**.
 - Scrollable 24-hour outlook with hourly temperature, weather condition and precipitation probability.
-- Seven-day forecast with daily highs, lows and conditions.
+- Seven-day forecast with daily highs, lows and conditions, in a row that scrolls sideways on small screens.
+- A sky scene that changes with the weather and between day and night.
+- Sample data in the HTML, clearly labelled, so the layout is complete before live data arrives or if it fails.
 - Celsius and Fahrenheit temperature display.
-- UV index, cloud cover, atmospheric pressure, sunrise and sunset.
+- UV index, cloud cover, atmospheric pressure, and a sunrise-to-sunset arc showing where the sun is now.
 - Refresh control, loading feedback and clear error states.
-- Responsive layouts, semantic landmarks, keyboard focus styles and reduced-motion support.
+- Responsive layouts, semantic landmarks and keyboard focus styles.
 
 ## Technology
 - HTML5
