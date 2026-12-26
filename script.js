@@ -20,8 +20,8 @@ const conditions={
 function describe(code){return conditions[code]||["Conditions unavailable","🌡️"];}
 function temp(value){if(value===null||value===undefined||Number.isNaN(Number(value)))return "--";return Math.round(unit==="fahrenheit"?value*9/5+32:value);}
 function suffix(){return unit==="fahrenheit"?"°F":"°C";}
-function formatTime(value,zone,options={hour:"numeric"}){if(!value)return "--";try{return new Intl.DateTimeFormat("en",{...options,timeZone:zone}).format(new Date(value));}catch{return value.slice(11,16);}}
-function formatDate(value,zone){return formatTime(value+"T12:00:00",zone,{weekday:"long",month:"long",day:"numeric"});}
+function formatTime(value,zone,options={hour:"numeric"}){if(!value)return "--";try{const stable=value.endsWith("Z")?value:value+"Z";return new Intl.DateTimeFormat("en",{...options,timeZone:"UTC"}).format(new Date(stable));}catch{return value.slice(11,16);}}
+function formatDate(value,zone){return formatTime(value+"T12:00:00Z",zone,{weekday:"long",month:"long",day:"numeric"});}
 function status(message,error=false){ui.status.textContent=message;ui.status.classList.toggle("error",error);}
 async function getJSON(url){const response=await fetch(url);if(!response.ok)throw new Error("Weather data is temporarily unavailable. Please try again.");return response.json();}
 async function findCity(query){const data=await getJSON(GEOCODING_BASE+"?name="+encodeURIComponent(query)+"&count=8&language=en&format=json");if(!data.results||!data.results.length)throw new Error("We couldn't find that place. Try another city name.");return data.results[0];}
