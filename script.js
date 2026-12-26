@@ -1,199 +1,83 @@
 const API_BASE = "https://api.open-meteo.com/v1/forecast";
 const GEOCODING_BASE = "https://geocoding-api.open-meteo.com/v1/search";
-
-const elements = {
-  form: document.querySelector("#weather-search"),
-  input: document.querySelector("#city-search"),
-  locationButton: document.querySelector("#location-button"),
-  status: document.querySelector("#status-message"),
-  city: document.querySelector("#current-city"),
-  date: document.querySelector("#local-date"),
-  temperature: document.querySelector("#temperature"),
-  condition: document.querySelector("#condition"),
-  feels: document.querySelector("#feels-like"),
-  metricFeels: document.querySelector("#metric-feels"),
-  wind: document.querySelector("#wind-speed"),
-  humidity: document.querySelector("#humidity"),
-  rain: document.querySelector("#rain-chance"),
-  visual: document.querySelector("#weather-visual"),
-  sunrise: document.querySelector("#sunrise"),
-  sunset: document.querySelector("#sunset"),
-  note: document.querySelector("#outlook-note"),
-  forecast: document.querySelector("#forecast-grid"),
-  unitButtons: document.querySelectorAll("[data-unit]")
+const $ = selector => document.querySelector(selector);
+const ui = {
+ form:$("#weather-search"),input:$("#city-search"),location:$("#location-button"),refresh:$("#refresh-button"),status:$("#status-message"),
+ city:$("#current-city"),date:$("#local-date"),temperature:$("#temperature"),condition:$("#condition"),feels:$("#feels-like"),visual:$("#weather-visual"),
+ range:$("#today-range"),rain:$("#rain-chance"),wind:$("#wind-speed"),humidity:$("#humidity"),caption:$("#hero-caption"),hourly:$("#hourly-strip"),
+ forecast:$("#forecast-grid"),metricFeels:$("#metric-feels"),uv:$("#uv-index"),uvLabel:$("#uv-label"),clouds:$("#cloud-cover"),pressure:$("#pressure"),
+ sunrise:$("#sunrise"),sunset:$("#sunset"),unitButtons:document.querySelectorAll("[data-unit]")
 };
-
-let unit = "celsius";
-let latestWeather = null;
-let latestPlace = null;
-
-const weatherDescriptions = {
-  0: ["Clear sky", "☀️"], 1: ["Mainly clear", "🌤️"], 2: ["Partly cloudy", "⛅"],
-  3: ["Overcast", "☁️"], 45: ["Fog", "🌫️"], 48: ["Depositing rime fog", "🌫️"],
-  51: ["Light drizzle", "🌦️"], 53: ["Drizzle", "🌦️"], 55: ["Heavy drizzle", "🌧️"],
-  56: ["Freezing drizzle", "🌧️"], 57: ["Freezing drizzle", "🌧️"],
-  61: ["Light rain", "🌦️"], 63: ["Rain", "🌧️"], 65: ["Heavy rain", "🌧️"],
-  66: ["Freezing rain", "🌧️"], 67: ["Heavy freezing rain", "🌧️"],
-  71: ["Light snow", "🌨️"], 73: ["Snow", "🌨️"], 75: ["Heavy snow", "❄️"],
-  77: ["Snow grains", "🌨️"], 80: ["Rain showers", "🌦️"], 81: ["Rain showers", "🌧️"],
-  82: ["Heavy rain showers", "⛈️"], 85: ["Snow showers", "🌨️"], 86: ["Heavy snow showers", "❄️"],
-  95: ["Thunderstorm", "⛈️"], 96: ["Thunderstorm with hail", "⛈️"], 99: ["Thunderstorm with hail", "⛈️"]
+let unit="celsius",weather=null,place=null,activeRequest=0;
+const conditions={
+ 0:["Clear sky","☀️"],1:["Mainly clear","🌤️"],2:["Partly cloudy","⛅"],3:["Overcast","☁️"],45:["Fog","🌫️"],48:["Rime fog","🌫️"],
+ 51:["Light drizzle","🌦️"],53:["Drizzle","🌦️"],55:["Heavy drizzle","🌧️"],56:["Freezing drizzle","🌧️"],57:["Freezing drizzle","🌧️"],
+ 61:["Light rain","🌦️"],63:["Rain","🌧️"],65:["Heavy rain","🌧️"],66:["Freezing rain","🌧️"],67:["Heavy freezing rain","🌧️"],
+ 71:["Light snow","🌨️"],73:["Snow","🌨️"],75:["Heavy snow","❄️"],77:["Snow grains","🌨️"],80:["Rain showers","🌦️"],
+ 81:["Rain showers","🌧️"],82:["Heavy showers","⛈️"],85:["Snow showers","🌨️"],86:["Heavy snow showers","❄️"],
+ 95:["Thunderstorm","⛈️"],96:["Thunderstorm with hail","⛈️"],99:["Thunderstorm with hail","⛈️"]
 };
-
-function describeWeather(code) {
-  return weatherDescriptions[code] || ["Conditions unavailable", "🌡️"];
+function describe(code){return conditions[code]||["Conditions unavailable","🌡️"];}
+function temp(value){if(value===null||value===undefined||Number.isNaN(Number(value)))return "--";return Math.round(unit==="fahrenheit"?value*9/5+32:value);}
+function suffix(){return unit==="fahrenheit"?"°F":"°C";}
+function formatTime(value,zone,options={hour:"numeric"}){if(!value)return "--";try{return new Intl.DateTimeFormat("en",{...options,timeZone:zone}).format(new Date(value));}catch{return value.slice(11,16);}}
+function formatDate(value,zone){return formatTime(value+"T12:00:00",zone,{weekday:"long",month:"long",day:"numeric"});}
+function status(message,error=false){ui.status.textContent=message;ui.status.classList.toggle("error",error);}
+async function getJSON(url){const response=await fetch(url);if(!response.ok)throw new Error("Weather data is temporarily unavailable. Please try again.");return response.json();}
+async function findCity(query){const data=await getJSON(GEOCODING_BASE+"?name="+encodeURIComponent(query)+"&count=8&language=en&format=json");if(!data.results||!data.results.length)throw new Error("We couldn't find that place. Try another city name.");return data.results[0];}
+async function loadWeather(nextPlace){
+ const request=++activeRequest;ui.refresh.disabled=true;status("Getting the latest forecast for "+nextPlace.name+"…");
+ const params=new URLSearchParams({latitude:nextPlace.latitude,longitude:nextPlace.longitude,
+ current:"temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,cloud_cover,pressure_msl",
+ hourly:"temperature_2m,precipitation_probability,weather_code",
+ daily:"weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,uv_index_max",
+ timezone:"auto",forecast_days:"7",forecast_hours:"24"});
+ try{const data=await getJSON(API_BASE+"?"+params);if(request!==activeRequest)return;weather=data;place=nextPlace;render();status("Live forecast updated · "+formatTime(data.current.time,data.timezone,{hour:"numeric",minute:"2-digit"})+" local time");}
+ finally{if(request===activeRequest)ui.refresh.disabled=false;}
 }
-
-function displayTemperature(value) {
-  const converted = unit === "fahrenheit" ? (value * 9) / 5 + 32 : value;
-  return Math.round(converted);
+function render(){
+ if(!weather||!place)return;
+ const c=weather.current,d=weather.daily,h=weather.hourly,z=weather.timezone,condition=describe(c.weather_code),unitLabel=suffix();
+ const names=[place.name,place.admin1,place.country].filter((part,index,array)=>part&&array.indexOf(part)===index);
+ ui.city.textContent=names.join(", ");ui.date.textContent=formatDate(c.time.slice(0,10),z)+" · "+formatTime(c.time,z,{hour:"numeric",minute:"2-digit"});
+ ui.temperature.innerHTML=temp(c.temperature_2m)+'<span>°</span>';ui.condition.textContent=condition[0];ui.visual.textContent=condition[1];
+ ui.feels.textContent="Feels like "+temp(c.apparent_temperature)+unitLabel;ui.metricFeels.textContent=temp(c.apparent_temperature)+unitLabel;
+ ui.range.textContent=temp(d.temperature_2m_max[0])+"° / "+temp(d.temperature_2m_min[0])+"°";
+ ui.rain.textContent=(d.precipitation_probability_max[0]??0)+"%";ui.wind.textContent=Math.round(c.wind_speed_10m)+" km/h";ui.humidity.textContent=c.relative_humidity_2m+"%";
+ ui.caption.textContent=condition[0]+" today. "+(d.precipitation_probability_max[0]>=50?"Keep an eye on the chance of rain.":"A little planning goes a long way.");
+ const uv=d.uv_index_max[0]??0;ui.uv.textContent=Number(uv).toFixed(1);
+ ui.uvLabel.textContent=uv<3?"Low UV exposure":uv<6?"Moderate UV exposure":uv<8?"High UV exposure":uv<11?"Very high UV exposure":"Extreme UV exposure";
+ ui.clouds.textContent=c.cloud_cover+"%";ui.pressure.textContent=Math.round(c.pressure_msl)+" hPa";
+ ui.sunrise.textContent=formatTime(d.sunrise[0],z,{hour:"numeric",minute:"2-digit"});ui.sunset.textContent=formatTime(d.sunset[0],z,{hour:"numeric",minute:"2-digit"});
+ renderHourly(h,z);renderForecast(d,z);
 }
-
-function displayWind(value) {
-  const converted = unit === "fahrenheit" ? value * 0.621371 : value;
-  return `${Math.round(converted)} ${unit === "fahrenheit" ? "mph" : "km/h"}`;
+function renderHourly(hourly,zone){
+ const now=weather.current.time;let start=hourly.time.findIndex(value=>value>=now);if(start<0)start=0;
+ ui.hourly.innerHTML=hourly.time.slice(start,start+24).map((value,index)=>{
+ const i=start+index,condition=describe(hourly.weather_code[i]),time=index===0?"NOW":formatTime(value,zone,{hour:"numeric"});
+ return '<article class="hour-card"><span class="hour-time">'+time+'</span><span class="hour-icon" aria-hidden="true">'+condition[1]+'</span><strong class="hour-temp">'+temp(hourly.temperature_2m[i])+'°</strong><span class="hour-rain">☂ '+(hourly.precipitation_probability[i]??0)+'%</span><span class="sr-only">'+condition[0]+'</span></article>';
+ }).join("");
 }
-
-function formatTime(value, timezone) {
-  if (!value) return "--:--";
-  return value ? value.slice(11, 16) : "--:--";
+function renderForecast(daily,zone){
+ ui.forecast.innerHTML=daily.time.map((date,index)=>{
+ const condition=describe(daily.weather_code[index]),day=index===0?"TODAY":formatTime(date+"T12:00:00",zone,{weekday:"short"}).toUpperCase();
+ return '<article class="forecast-card '+(index===0?"today":"")+'"><span class="forecast-day">'+day+'</span><span class="forecast-icon" aria-hidden="true">'+condition[1]+'</span><span class="forecast-condition">'+condition[0]+'</span><div class="forecast-temps"><span>'+temp(daily.temperature_2m_max[index])+'°</span><span class="low">'+temp(daily.temperature_2m_min[index])+'°</span></div></article>';
+ }).join("");
 }
-
-function setStatus(message, isError = false) {
-  elements.status.textContent = message;
-  elements.status.classList.toggle("error", isError);
-}
-
-async function fetchJson(url) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error("The weather service could not complete that request. Please try again.");
-  return response.json();
-}
-
-async function searchCity(query) {
-  const places = await fetchJson(`${GEOCODING_BASE}?name=${encodeURIComponent(query)}&count=5&language=en&format=json`);
-  if (!places.results?.length) throw new Error("We couldn't find that city. Check the spelling and try again.");
-  return places.results[0];
-}
-
-async function loadWeather(place) {
-  setStatus(`Loading live weather for ${place.name}…`);
-  elements.forecast.setAttribute("aria-busy", "true");
-  const params = new URLSearchParams({
-    latitude: place.latitude,
-    longitude: place.longitude,
-    current: "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m",
-    hourly: "precipitation_probability",
-    daily: "weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max",
-    timezone: "auto",
-    forecast_days: "7"
-  });
-
-  try {
-    const data = await fetchJson(`${API_BASE}?${params}`);
-    latestWeather = data;
-    latestPlace = place;
-    renderWeather();
-    setStatus(`Updated with live weather data · ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`);
-  } finally {
-    elements.forecast.setAttribute("aria-busy", "false");
-  }
-}
-
-function renderWeather() {
-  if (!latestWeather || !latestPlace) return;
-  const { current, daily, hourly, timezone } = latestWeather;
-  const [description, icon] = describeWeather(current.weather_code);
-  const temp = displayTemperature(current.temperature_2m);
-  const feels = displayTemperature(current.apparent_temperature);
-  const cityParts = [latestPlace.name, latestPlace.admin1, latestPlace.country].filter((part, index, all) => part && all.indexOf(part) === index);
-  elements.city.textContent = cityParts.join(", ");
-  const dateLabel = new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(`${current.time.slice(0, 10)}T12:00:00Z`));
-  elements.date.textContent = `${dateLabel} · ${current.time.slice(11, 16)} local time`;
-  elements.temperature.innerHTML = `${temp}<span>°</span>`;
-  elements.condition.textContent = description;
-  elements.feels.textContent = `Feels like ${feels}°${unit === "fahrenheit" ? "F" : "C"}`;
-  elements.metricFeels.textContent = `${feels}°${unit === "fahrenheit" ? "F" : "C"}`;
-  elements.wind.textContent = displayWind(current.wind_speed_10m);
-  elements.humidity.textContent = `${current.relative_humidity_2m}%`;
-  const currentHour = Number(current.time.slice(11, 13));
-  const rainChance = hourly?.precipitation_probability?.[currentHour] ?? daily.precipitation_probability_max[0] ?? 0;
-  elements.rain.textContent = `${rainChance}%`;
-  elements.visual.textContent = icon;
-  elements.sunrise.textContent = formatTime(daily.sunrise[0], timezone);
-  elements.sunset.textContent = formatTime(daily.sunset[0], timezone);
-  const high = displayTemperature(daily.temperature_2m_max[0]);
-  const low = displayTemperature(daily.temperature_2m_min[0]);
-  elements.note.textContent = `${description} today, with a high of ${high}° and a low of ${low}°. Rain chance reaches ${daily.precipitation_probability_max[0] ?? 0}%.`;
-  elements.forecast.innerHTML = daily.time.map((date, index) => {
-    const [dayDescription, dayIcon] = describeWeather(daily.weather_code[index]);
-    const dayName = index === 0 ? "TODAY" : new Intl.DateTimeFormat("en", { weekday: "short", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`)).toUpperCase();
-    return `<article class="forecast-card ${index === 0 ? "today" : ""}">
-      <p class="forecast-day">${dayName}</p>
-      <span class="forecast-icon" aria-hidden="true">${dayIcon}</span>
-      <p class="forecast-condition">${dayDescription}</p>
-      <div class="forecast-temps"><span>${displayTemperature(daily.temperature_2m_max[index])}°</span><span class="low">${displayTemperature(daily.temperature_2m_min[index])}°</span></div>
-    </article>`;
-  }).join("");
-}
-
-async function handleSearch(event) {
-  event.preventDefault();
-  const query = elements.input.value.trim();
-  if (!query) {
-    setStatus("Enter a city name to search.", true);
-    elements.input.focus();
-    return;
-  }
-  try {
-    setStatus(`Finding ${query}…`);
-    const place = await searchCity(query);
-    await loadWeather(place);
-  } catch (error) {
-    setStatus(error.message || "Something went wrong. Please try again.", true);
-  }
-}
-
-async function useCurrentLocation() {
-  if (!navigator.geolocation) {
-    setStatus("Location services are not supported by this browser. Search for a city instead.", true);
-    return;
-  }
-  elements.locationButton.disabled = true;
-  setStatus("Requesting your location…");
-  navigator.geolocation.getCurrentPosition(async ({ coords }) => {
-    try {
-      await loadWeather({ name: "Your location", latitude: coords.latitude, longitude: coords.longitude });
-    } catch (error) {
-      setStatus(error.message || "Could not load weather for your location.", true);
-    } finally {
-      elements.locationButton.disabled = false;
-    }
-  }, () => {
-    setStatus("Location access was unavailable. You can search for a city instead.", true);
-    elements.locationButton.disabled = false;
-  }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
-}
-
-elements.form.addEventListener("submit", handleSearch);
-elements.locationButton.addEventListener("click", useCurrentLocation);
-elements.unitButtons.forEach(button => {
-  button.addEventListener("click", () => {
-    unit = button.dataset.unit;
-    elements.unitButtons.forEach(option => {
-      const active = option === button;
-      option.classList.toggle("active", active);
-      option.setAttribute("aria-pressed", String(active));
-    });
-    renderWeather();
-  });
+async function searchAndLoad(query){try{status("Searching for "+query+"…");const result=await findCity(query);await loadWeather(result);}catch(error){status(error.message||"Something went wrong. Please try again.",true);}}
+ui.form.addEventListener("submit",event=>{event.preventDefault();const query=ui.input.value.trim();if(query)searchAndLoad(query);});
+document.querySelectorAll("[data-city]").forEach(button=>button.addEventListener("click",()=>searchAndLoad(button.dataset.city)));
+ui.location.addEventListener("click",()=>{
+ if(!navigator.geolocation){status("Location is not supported in this browser. Search for a city instead.",true);return;}
+ ui.location.disabled=true;status("Waiting for location permission…");
+ navigator.geolocation.getCurrentPosition(async position=>{
+  try{await loadWeather({name:"Your location",latitude:position.coords.latitude,longitude:position.coords.longitude});}
+  catch(error){status(error.message||"Could not load weather for your location.",true);}
+  finally{ui.location.disabled=false;}
+ },()=>{status("Location access was unavailable. You can search for a city instead.",true);ui.location.disabled=false;},{enableHighAccuracy:false,timeout:10000,maximumAge:300000});
 });
-
-(async function init() {
-  try {
-    const place = await searchCity("Lagos");
-    await loadWeather(place);
-  } catch (error) {
-    setStatus(error.message || "Weather could not be loaded. Please search for a city.", true);
-  }
-})();
+ui.refresh.addEventListener("click",()=>{if(place)loadWeather(place).catch(error=>status(error.message,true));});
+ui.unitButtons.forEach(button=>button.addEventListener("click",()=>{
+ unit=button.dataset.unit;ui.unitButtons.forEach(option=>{const selected=option===button;option.classList.toggle("active",selected);option.setAttribute("aria-pressed",String(selected));});render();
+}));
+(async()=>{await searchAndLoad("Lagos");})();
