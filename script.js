@@ -65,7 +65,9 @@ const emojis = {
   "rain": "🌧️", "storm": "⛈️", "snow": "🌨️"
 };
 
-function getWeatherEmoji(condition, isDay = true) {
+// Takes one of the words above, or an Open-Meteo weather_code number (0 is clear sky, 61 to 65 is rain).
+function getWeatherEmoji(weather, isDay = true) {
+  const condition = typeof weather === "number" ? fromCode(weather).condition : weather;
   if (!isDay && condition === "sunny") return "🌙";
   if (!isDay && condition === "partly cloudy") return "☁️";
   return emojis[condition] || "🌡️";
@@ -94,7 +96,7 @@ const codes = {
 };
 function fromCode(code) {
   const [label, condition] = codes[code] || ["Conditions unavailable", "unknown"];
-  return { label, condition };
+  return { code, label, condition };
 }
 
 function toWeather(data, city) {
@@ -211,7 +213,7 @@ function renderCurrent(data) {
     formatTime(now.time, { weekday: "long", month: "long", day: "numeric" }) + ", " + clock(now.time);
   byId("temperature").textContent = degrees(now.temp);
   byId("condition").textContent = labelFor(now);
-  byId("weather-visual").textContent = getWeatherEmoji(now.condition, now.isDay);
+  byId("weather-visual").textContent = getWeatherEmoji(now.code ?? now.condition, now.isDay);
   byId("feels-like").textContent = "Feels like " + degreesWithUnit(now.feelsLike);
 
   byId("today-range").textContent = degrees(today.high) + " / " + degrees(today.low);
@@ -277,7 +279,7 @@ function renderPlanner(hours) {
 
 function makeHourCard(hour, score, isBest, isNow) {
   const card = make("article", isBest ? "hour-card best" : "hour-card");
-  const iconBox = make("span", "hour-icon", getWeatherEmoji(hour.condition, hour.isDay));
+  const iconBox = make("span", "hour-icon", getWeatherEmoji(hour.code ?? hour.condition, hour.isDay));
   iconBox.setAttribute("aria-hidden", "true");
   card.append(
     make("span", "hour-time", isNow ? "Now" : formatTime(hour.time)),
@@ -311,7 +313,7 @@ function renderForecast(days) {
   byId("forecast-row").innerHTML = days.map((day, i) => `
     <article class="forecast-card${i === 0 ? " today" : ""}">
       <h3 class="forecast-day">${i === 0 ? "Today" : formatTime(day.date + "T12:00", { weekday: "short" })}</h3>
-      <span class="forecast-icon" aria-hidden="true">${getWeatherEmoji(day.condition)}</span>
+      <span class="forecast-icon" aria-hidden="true">${getWeatherEmoji(day.code ?? day.condition)}</span>
       <p class="forecast-condition">${labelFor(day)}</p>
       <p class="forecast-temps"><span class="high">${degrees(day.high)}</span> <span class="low">${degrees(day.low)}</span></p>
     </article>`).join("");
@@ -330,6 +332,34 @@ async function findCities(query, count) {
   return data.results || [];
 }
 
+// First request: a city name becomes a place with coordinates.
+async function getCoordinates(city) {
+  const [match] = await findCities(city, 1);
+  if (!match) throw new Error("City not found. Check the spelling and try again.");
+  return match;
+}
+
+// Second request: coordinates become a forecast.
+function getWeather(lat, lon) {
+  return getJSON(FORECAST_API + "?" + new URLSearchParams({
+    latitude: lat,
+    longitude: lon,
+    current: "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,cloud_cover,pressure_msl",
+    hourly: "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability,weather_code,wind_speed_10m,uv_index,is_day",
+    daily: "weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,uv_index_max",
+    timezone: "auto",
+    forecast_days: 7,
+    forecast_hours: 24
+  }));
+}
+
+// While a request is running, the Search button says so and cannot be pressed again.
+function setLoading(isLoading) {
+  byId("search-button").disabled = isLoading;
+  byId("search-button").textContent = isLoading ? "Loading…" : "Search";
+  byId("refresh-button").disabled = isLoading;
+}
+
 // "Lagos, Lagos, Nigeria" becomes "Lagos, Nigeria"
 function placeLabel(city) {
   const parts = [city.name, city.admin1, city.country].filter(Boolean);
@@ -342,23 +372,15 @@ function showProblem(error) {
     ? "Could not reach the weather service. Check your connection and try again."
     : error.message;
   setStatus(message + (weather === sampleWeather ? " Showing sample data." : ""), true);
+  setSearchMessage(message);
 }
 
 async function loadWeather(city) {
   const request = ++latestRequest;
-  byId("refresh-button").disabled = true;
-  setStatus("Getting the forecast for " + city.name + "…");
+  setLoading(true);
+  setStatus("Loading the forecast for " + city.name + "…");
   try {
-    const data = await getJSON(FORECAST_API + "?" + new URLSearchParams({
-      latitude: city.latitude,
-      longitude: city.longitude,
-      current: "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,cloud_cover,pressure_msl",
-      hourly: "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability,weather_code,wind_speed_10m,uv_index,is_day",
-      daily: "weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,uv_index_max",
-      timezone: "auto",
-      forecast_days: 7,
-      forecast_hours: 24
-    }));
+    const data = await getWeather(city.latitude, city.longitude);
     if (request !== latestRequest) return; // the visitor has already picked another city
     weather = toWeather(data, city);
     place = city;
@@ -369,22 +391,21 @@ async function loadWeather(city) {
   } catch (error) {
     if (request === latestRequest) showProblem(error);
   } finally {
-    if (request === latestRequest) byId("refresh-button").disabled = false;
+    if (request === latestRequest) setLoading(false);
   }
 }
 
 async function searchAndLoad(query) {
   const request = ++latestRequest;
-  setStatus("Searching for " + query + "…");
+  setLoading(true);
+  setStatus("Loading " + query + "…");
   try {
-    const [city] = await findCities(query, 1);
-    if (request !== latestRequest) return;
-    if (!city) throw new Error("We couldn't find that place. Try another city name.");
-    await loadWeather(city);
+    const city = await getCoordinates(query);
+    if (request === latestRequest) await loadWeather(city);
   } catch (error) {
     if (request !== latestRequest) return;
+    setLoading(false);
     showProblem(error);
-    setSearchMessage(byId("status-message").textContent);
   }
 }
 

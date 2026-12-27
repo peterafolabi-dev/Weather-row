@@ -47,7 +47,8 @@ button:disabled { cursor: default; }
 .search-form:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
 .search-form input { flex: 1; padding: 0 16px; border: 0; outline: 0; background: none; color: var(--ink); }
 .search-form input::placeholder { color: var(--muted); }
-.search-form button { background: var(--accent); color: var(--ink); }
+.search-form button { min-width: 104px; background: var(--accent); color: var(--ink); }
+.search-form button:disabled { background: var(--line); }
 .suggestions { position: absolute; top: calc(100% + 8px); left: 0; right: 0; margin: 0; padding: 6px; border-radius: var(--radius); background: #fff; color: var(--ink); list-style: none; box-shadow: 0 12px 30px #0a163455; }
 .search-message { position: absolute; top: calc(100% + 8px); left: 0; right: 0; padding: 11px 18px; border-radius: var(--radius); background: #fff; color: #b3261e; font-weight: 600; box-shadow: 0 12px 30px #0a163455; }
 .suggestion { padding: 11px 14px; border-radius: 10px; cursor: pointer; }

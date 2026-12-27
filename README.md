@@ -20,6 +20,14 @@ Data and display are separate. Every number, card and icon is drawn by JavaScrip
 
 **Try it with the sample data only:** add `?sample` to the address, then change a value in `sampleWeather` and refresh.
 
+## Live weather (week 3)
+Searching a city makes two requests, one after the other: `getCoordinates(city)` turns the name into a latitude and longitude, then `getWeather(lat, lon)` turns those into a forecast. Both check `response.ok`.
+
+- While loading, the status line says so and the Search button is switched off, so a visitor cannot send many requests at once.
+- A made-up name shows "City not found".
+- With no network, a message explains it and the last weather stays on the page.
+- `getWeatherEmoji` reads Open-Meteo's `weather_code` numbers.
+
 ## Experience
 - City suggestions while you type, with full keyboard support.
 - A Share button, and links that open straight to a city.
