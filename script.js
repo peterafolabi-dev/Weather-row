@@ -1,4 +1,8 @@
-// WeatherNow: loads live weather, fills in the page, and works out the best time to go out.
+// WeatherNow: draws the page from one weather object, and works out the best time to go out.
+//
+// Data and display are kept apart. Everything on the page is drawn from an object shaped
+// like sampleWeather below. Live data is turned into the same shape by toWeather(), so
+// the render functions never need to know where the numbers came from.
 
 const FORECAST_API = "https://api.open-meteo.com/v1/forecast";
 const CITY_API = "https://geocoding-api.open-meteo.com/v1/search";
@@ -8,38 +12,114 @@ const byId = id => document.getElementById(id);
 // ---------- What the app remembers while it runs ----------
 let unit = "celsius";
 let activity = "walk";
-let weather = null; // the last forecast we received
-let place = null; // the city that forecast is for
+let weather = null; // the weather object on show: sampleWeather, or a live one in the same shape
+let place = null; // the live city on show, or null while the sample is on show
 let latestRequest = 0; // lets us ignore slow, out-of-date replies
 
-// ---------- Weather codes from Open-Meteo ----------
-const conditions = {
-  0: ["Clear sky", "☀️"], 1: ["Mainly clear", "🌤️"], 2: ["Partly cloudy", "⛅"], 3: ["Overcast", "☁️"],
-  45: ["Fog", "🌫️"], 48: ["Rime fog", "🌫️"],
-  51: ["Light drizzle", "🌦️"], 53: ["Drizzle", "🌦️"], 55: ["Heavy drizzle", "🌧️"],
-  56: ["Freezing drizzle", "🌧️"], 57: ["Freezing drizzle", "🌧️"],
-  61: ["Light rain", "🌦️"], 63: ["Rain", "🌧️"], 65: ["Heavy rain", "🌧️"],
-  66: ["Freezing rain", "🌧️"], 67: ["Freezing rain", "🌧️"],
-  71: ["Light snow", "🌨️"], 73: ["Snow", "🌨️"], 75: ["Heavy snow", "❄️"], 77: ["Snow grains", "🌨️"],
-  80: ["Light showers", "🌦️"], 81: ["Rain showers", "🌧️"], 82: ["Heavy showers", "⛈️"],
-  85: ["Snow showers", "🌨️"], 86: ["Heavy snow showers", "❄️"],
-  95: ["Thunderstorm", "⛈️"], 96: ["Thunderstorm with hail", "⛈️"], 99: ["Thunderstorm with hail", "⛈️"]
+// ---------- Sample data ----------
+// Temperatures are always stored in Celsius. Change a value here, open index.html?sample
+// and the page changes with it.
+const sampleDay = days => {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, "0")).join("-");
 };
 
-function describe(code, isDay = 1) {
-  const [label, icon] = conditions[code] || ["Conditions unavailable", "🌡️"];
-  if (isDay === 0 && code <= 1) return [label, "🌙"];
-  if (isDay === 0 && code === 2) return [label, "☁️"];
-  return [label, icon];
+const sampleWeather = {
+  place: { name: "Lagos", country: "Nigeria" },
+  current: {
+    time: sampleDay(0) + "T09:00", isDay: true, condition: "partly cloudy",
+    temp: 29, feelsLike: 33, humidity: 70, wind: 12, cloudCover: 40, pressure: 1011
+  },
+  daily: [
+    { date: sampleDay(0), condition: "partly cloudy", high: 32, low: 24, rainChance: 20, uv: 8, sunrise: "06:56", sunset: "18:39" },
+    { date: sampleDay(1), condition: "sunny", high: 33, low: 24, rainChance: 10, uv: 9, sunrise: "06:57", sunset: "18:40" },
+    { date: sampleDay(2), condition: "sunny", high: 33, low: 25, rainChance: 5, uv: 9, sunrise: "06:57", sunset: "18:40" },
+    { date: sampleDay(3), condition: "drizzle", high: 31, low: 24, rainChance: 45, uv: 6, sunrise: "06:58", sunset: "18:41" },
+    { date: sampleDay(4), condition: "rain", high: 29, low: 23, rainChance: 80, uv: 4, sunrise: "06:58", sunset: "18:41" },
+    { date: sampleDay(5), condition: "cloudy", high: 31, low: 24, rainChance: 25, uv: 7, sunrise: "06:59", sunset: "18:42" },
+    { date: sampleDay(6), condition: "sunny", high: 32, low: 24, rainChance: 10, uv: 8, sunrise: "06:59", sunset: "18:42" }
+  ],
+  // One row for each hour from 9 AM: temperature, feels like, chance of rain, humidity, wind, UV, condition
+  hourly: [
+    [29, 31, 10, 60, 12, 5, "partly cloudy"], [30, 32, 10, 60, 12, 6, "partly cloudy"], [31, 34, 5, 58, 13, 7, "sunny"],
+    [32, 36, 5, 57, 13, 8, "sunny"], [32, 37, 5, 57, 14, 8, "sunny"], [32, 36, 5, 58, 14, 7, "sunny"],
+    [31, 35, 10, 60, 14, 5, "partly cloudy"], [30, 33, 15, 62, 13, 3, "partly cloudy"], [29, 32, 15, 65, 12, 1, "partly cloudy"],
+    [28, 31, 20, 70, 11, 0, "cloudy"], [27, 30, 20, 73, 10, 0, "cloudy"], [27, 30, 20, 75, 9, 0, "cloudy"],
+    [26, 29, 25, 78, 8, 0, "cloudy"], [26, 29, 30, 80, 8, 0, "drizzle"], [26, 29, 30, 82, 7, 0, "drizzle"],
+    [25, 27, 25, 84, 7, 0, "cloudy"], [25, 27, 20, 85, 6, 0, "cloudy"], [25, 27, 15, 86, 6, 0, "cloudy"],
+    [24, 26, 10, 87, 6, 0, "partly cloudy"], [24, 26, 10, 88, 6, 0, "partly cloudy"], [24, 26, 10, 88, 6, 0, "partly cloudy"],
+    [24, 26, 10, 87, 7, 0, "partly cloudy"], [25, 27, 10, 82, 8, 1, "sunny"], [27, 29, 10, 75, 9, 3, "sunny"]
+  ].map(([temp, feelsLike, rainChance, humidity, wind, uv, condition], i) => {
+    const hour = (9 + i) % 24;
+    return {
+      time: sampleDay(9 + i >= 24 ? 1 : 0) + "T" + String(hour).padStart(2, "0") + ":00",
+      isDay: hour >= 7 && hour < 19, temp, feelsLike, rainChance, humidity, wind, uv, condition
+    };
+  })
+};
+
+// ---------- Conditions ----------
+const emojis = {
+  "sunny": "☀️", "partly cloudy": "⛅", "cloudy": "☁️", "fog": "🌫️", "drizzle": "🌦️",
+  "rain": "🌧️", "storm": "⛈️", "snow": "🌨️"
+};
+
+function getWeatherEmoji(condition, isDay = true) {
+  if (!isDay && condition === "sunny") return "🌙";
+  if (!isDay && condition === "partly cloudy") return "☁️";
+  return emojis[condition] || "🌡️";
 }
 
-// Match a weather code to one of the skies in style.css.
-function skyFor(code) {
-  if (code >= 95) return "storm";
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "snow";
-  if (code >= 51) return "rain";
-  if (code >= 45) return "fog";
-  return code >= 2 ? "cloudy" : "clear";
+// The words to show: live data brings its own label ("Light rain"), sample data uses the condition.
+const labelFor = ({ label, condition }) => label || condition[0].toUpperCase() + condition.slice(1);
+
+// Match a condition to one of the skies in style.css.
+const skies = { "sunny": "clear", "partly cloudy": "cloudy", "cloudy": "cloudy", "drizzle": "rain", "rain": "rain", "storm": "storm", "snow": "snow", "fog": "fog" };
+const skyFor = condition => skies[condition] || "cloudy";
+
+// ---------- Live data, turned into the same shape as sampleWeather ----------
+// Open-Meteo describes the weather with numbers.
+const codes = {
+  0: ["Clear sky", "sunny"], 1: ["Mainly clear", "sunny"], 2: ["Partly cloudy", "partly cloudy"], 3: ["Overcast", "cloudy"],
+  45: ["Fog", "fog"], 48: ["Rime fog", "fog"],
+  51: ["Light drizzle", "drizzle"], 53: ["Drizzle", "drizzle"], 55: ["Heavy drizzle", "rain"],
+  56: ["Freezing drizzle", "rain"], 57: ["Freezing drizzle", "rain"],
+  61: ["Light rain", "drizzle"], 63: ["Rain", "rain"], 65: ["Heavy rain", "rain"],
+  66: ["Freezing rain", "rain"], 67: ["Freezing rain", "rain"],
+  71: ["Light snow", "snow"], 73: ["Snow", "snow"], 75: ["Heavy snow", "snow"], 77: ["Snow grains", "snow"],
+  80: ["Light showers", "drizzle"], 81: ["Rain showers", "rain"], 82: ["Heavy showers", "rain"],
+  85: ["Snow showers", "snow"], 86: ["Heavy snow showers", "snow"],
+  95: ["Thunderstorm", "storm"], 96: ["Thunderstorm with hail", "storm"], 99: ["Thunderstorm with hail", "storm"]
+};
+function fromCode(code) {
+  const [label, condition] = codes[code] || ["Conditions unavailable", "unknown"];
+  return { label, condition };
+}
+
+function toWeather(data, city) {
+  const { current: now, daily, hourly } = data;
+  const thisHour = now.time.slice(0, 13); // so 9:15 still includes the 9:00 card
+  return {
+    place: city,
+    current: {
+      time: now.time, isDay: now.is_day !== 0, ...fromCode(now.weather_code),
+      temp: now.temperature_2m, feelsLike: now.apparent_temperature, humidity: now.relative_humidity_2m,
+      wind: now.wind_speed_10m, cloudCover: now.cloud_cover, pressure: now.pressure_msl
+    },
+    daily: daily.time.map((date, i) => ({
+      date, ...fromCode(daily.weather_code[i]),
+      high: daily.temperature_2m_max[i], low: daily.temperature_2m_min[i],
+      rainChance: daily.precipitation_probability_max[i] ?? 0, uv: daily.uv_index_max[i] ?? 0,
+      sunrise: daily.sunrise[i].slice(11), sunset: daily.sunset[i].slice(11)
+    })),
+    hourly: hourly.time.map((time, i) => ({
+      time, isDay: hourly.is_day[i] === 1, ...fromCode(hourly.weather_code[i]),
+      temp: hourly.temperature_2m[i], feelsLike: hourly.apparent_temperature[i],
+      rainChance: hourly.precipitation_probability[i] ?? 0, humidity: hourly.relative_humidity_2m[i],
+      wind: hourly.wind_speed_10m[i], uv: hourly.uv_index[i] ?? 0
+    })).filter(hour => hour.time.slice(0, 13) >= thisHour).slice(0, 24)
+  };
 }
 
 // ---------- The day planner ----------
@@ -55,11 +135,11 @@ const activities = {
 // Give one hour a score from 0 (stay in) to 100 (perfect).
 function scoreHour(hour, plan) {
   let score = 100;
-  score -= hour.rain * 0.9;
-  score -= Math.max(0, plan.coldest - hour.feels, hour.feels - plan.warmest) * 4;
+  score -= hour.rainChance * 0.9;
+  score -= Math.max(0, plan.coldest - hour.feelsLike, hour.feelsLike - plan.warmest) * 4;
   score -= Math.max(0, hour.wind - plan.windLimit) * 2;
   if (!hour.isDay) score -= 40;
-  if (hour.code >= 95) score -= 50; // thunderstorms are never a good idea
+  if (hour.condition === "storm") score -= 50; // thunderstorms are never a good idea
   if (plan.needsDryAir) score -= Math.max(0, hour.humidity - 60) * 0.8;
   else score -= Math.max(0, hour.uv - 6) * 5;
   return Math.round(Math.min(100, Math.max(0, score)));
@@ -77,26 +157,6 @@ function findBestWindow(scores, length) {
   return best;
 }
 
-// Open-Meteo sends one list per measurement. Turn them into one object per hour.
-function getHours() {
-  const h = weather.hourly;
-  const thisHour = weather.current.time.slice(0, 13); // so 9:15 still includes the 9:00 card
-  return h.time
-    .map((time, i) => ({
-      time,
-      temp: h.temperature_2m[i],
-      feels: h.apparent_temperature[i],
-      rain: h.precipitation_probability[i] ?? 0,
-      humidity: h.relative_humidity_2m[i],
-      wind: h.wind_speed_10m[i],
-      uv: h.uv_index[i] ?? 0,
-      code: h.weather_code[i],
-      isDay: h.is_day[i] === 1
-    }))
-    .filter(hour => hour.time.slice(0, 13) >= thisHour)
-    .slice(0, 24);
-}
-
 // ---------- Formatting ----------
 // Times arrive in the city's own local time, so we format them without converting.
 function formatTime(value, options = { hour: "numeric" }) {
@@ -104,9 +164,12 @@ function formatTime(value, options = { hour: "numeric" }) {
 }
 const clock = value => formatTime(value, { hour: "numeric", minute: "2-digit" });
 
+const toFahrenheit = c => c * 9 / 5 + 32;
+
+// Convert only when showing a temperature, so the stored values never drift.
 function degrees(celsius) {
   if (celsius === null || celsius === undefined) return "--";
-  return Math.round(unit === "fahrenheit" ? celsius * 9 / 5 + 32 : celsius) + "°";
+  return Math.round(unit === "fahrenheit" ? toFahrenheit(celsius) : celsius) + "°";
 }
 const degreesWithUnit = celsius => degrees(celsius) + (unit === "fahrenheit" ? "F" : "C");
 
@@ -114,6 +177,12 @@ const degreesWithUnit = celsius => degrees(celsius) + (unit === "fahrenheit" ? "
 function setStatus(message, isError = false) {
   byId("status-message").textContent = message;
   byId("status-message").classList.toggle("error", isError);
+}
+
+// Problems with a search are shown right under the search box. An empty text hides the message.
+function setSearchMessage(text = "") {
+  byId("search-message").textContent = text;
+  byId("search-message").hidden = !text;
 }
 
 // Create an element with a class and some text.
@@ -125,42 +194,41 @@ function make(tag, className, text = "") {
 }
 
 function render() {
-  if (!weather) return;
-  renderCurrent();
-  renderPlanner();
-  renderForecast();
+  renderCurrent(weather);
+  renderPlanner(weather.hourly);
+  renderForecast(weather.daily);
 }
 
-function renderCurrent() {
-  const now = weather.current;
-  const today = weather.daily;
-  const [label, icon] = describe(now.weather_code, now.is_day);
+function renderCurrent(data) {
+  const now = data.current;
+  const today = data.daily[0];
 
-  document.body.dataset.sky = skyFor(now.weather_code);
-  document.body.dataset.time = now.is_day === 0 ? "night" : "day";
+  document.body.dataset.sky = skyFor(now.condition);
+  document.body.dataset.time = now.isDay ? "day" : "night";
 
-  byId("current-city").textContent = placeLabel(place);
+  byId("current-city").textContent = placeLabel(data.place);
   byId("local-date").textContent =
-    formatTime(now.time, { weekday: "long", month: "long", day: "numeric" }) + " · " + clock(now.time);
-  byId("temperature").textContent = degrees(now.temperature_2m);
-  byId("condition").textContent = label;
-  byId("weather-visual").textContent = icon;
-  byId("feels-like").textContent = "Feels like " + degreesWithUnit(now.apparent_temperature);
+    formatTime(now.time, { weekday: "long", month: "long", day: "numeric" }) + ", " + clock(now.time);
+  byId("temperature").textContent = degrees(now.temp);
+  byId("condition").textContent = labelFor(now);
+  byId("weather-visual").textContent = getWeatherEmoji(now.condition, now.isDay);
+  byId("feels-like").textContent = "Feels like " + degreesWithUnit(now.feelsLike);
 
-  byId("today-range").textContent = degrees(today.temperature_2m_max[0]) + " / " + degrees(today.temperature_2m_min[0]);
-  byId("rain-chance").textContent = (today.precipitation_probability_max[0] ?? 0) + "%";
-  byId("wind-speed").textContent = Math.round(now.wind_speed_10m) + " km/h";
-  byId("humidity").textContent = now.relative_humidity_2m + "%";
+  byId("today-range").textContent = degrees(today.high) + " / " + degrees(today.low);
+  byId("rain-chance").textContent = today.rainChance + "%";
+  byId("wind-speed").textContent = Math.round(now.wind) + " km/h";
+  byId("humidity").textContent = now.humidity + "%";
 
-  const uv = today.uv_index_max[0] ?? 0;
+  const uv = today.uv;
   byId("uv-index").textContent = uv.toFixed(1);
   byId("uv-label").textContent = uv < 3 ? "Low" : uv < 6 ? "Moderate" : uv < 8 ? "High" : uv < 11 ? "Very high" : "Extreme";
-  byId("cloud-cover").textContent = now.cloud_cover + "%";
-  byId("pressure").textContent = Math.round(now.pressure_msl) + " hPa";
+  byId("cloud-cover").textContent = now.cloudCover + "%";
+  byId("pressure").textContent = Math.round(now.pressure) + " hPa";
 
-  byId("sunrise").textContent = clock(today.sunrise[0]);
-  byId("sunset").textContent = clock(today.sunset[0]);
-  moveSun(now.time, today.sunrise[0], today.sunset[0]);
+  const [sunrise, sunset] = [today.sunrise, today.sunset].map(time => today.date + "T" + time);
+  byId("sunrise").textContent = clock(sunrise);
+  byId("sunset").textContent = clock(sunset);
+  moveSun(now.time, sunrise, sunset);
 }
 
 // Place the sun along the curve drawn in index.html (M30 150 Q200 -90 370 150).
@@ -175,9 +243,8 @@ function moveSun(now, sunrise, sunset) {
   sun.setAttribute("cy", 150 - 480 * t * (1 - t));
 }
 
-function renderPlanner() {
+function renderPlanner(hours) {
   const plan = activities[activity];
-  const hours = getHours();
   const scores = hours.map(hour => scoreHour(hour, plan));
   const best = findBestWindow(scores, plan.hours);
   const window = hours.slice(best.start, best.start + plan.hours);
@@ -185,7 +252,7 @@ function renderPlanner() {
   // Work out the words: "5 PM to 7 PM tomorrow"
   const first = window[0].time;
   const endTime = new Date(Date.parse(window.at(-1).time + "Z") + 3600000).toISOString().slice(0, 16);
-  const tomorrow = first.slice(0, 10) > weather.current.time.slice(0, 10) ? " tomorrow" : "";
+  const tomorrow = first.slice(0, 10) > hours[0].time.slice(0, 10) ? " tomorrow" : "";
   const when = (best.start === 0 ? "Now" : formatTime(first)) + " to " + formatTime(endTime) + tomorrow;
 
   const isPoor = best.score < 45;
@@ -194,8 +261,8 @@ function renderPlanner() {
   byId("plan-answer").textContent = stayIn ? "Stay in" : when;
   byId("plan-reason").textContent =
     (stayIn ? "Even the best hours look bad: " : isPoor ? "This is the least bad time: " : "") +
-    Math.round(Math.max(...window.map(hour => hour.rain))) + "% chance of rain, feels like " +
-    degreesWithUnit(average(window.map(hour => hour.feels))) + ", wind " +
+    Math.round(Math.max(...window.map(hour => hour.rainChance))) + "% chance of rain, feels like " +
+    degreesWithUnit(average(window.map(hour => hour.feelsLike))) + ", wind " +
     Math.round(average(window.map(hour => hour.wind))) + " km/h. Score " + Math.round(best.score) + " out of 100.";
 
   byId("hourly-row").replaceChildren(...hours.map((hour, i) => {
@@ -209,16 +276,15 @@ function renderPlanner() {
 }
 
 function makeHourCard(hour, score, isBest, isNow) {
-  const [label, icon] = describe(hour.code, hour.isDay ? 1 : 0);
   const card = make("article", isBest ? "hour-card best" : "hour-card");
-  const iconBox = make("span", "hour-icon", icon);
+  const iconBox = make("span", "hour-icon", getWeatherEmoji(hour.condition, hour.isDay));
   iconBox.setAttribute("aria-hidden", "true");
   card.append(
     make("span", "hour-time", isNow ? "Now" : formatTime(hour.time)),
     iconBox,
-    make("span", "sr-only", label + (isBest ? ", best time" : "")),
+    make("span", "sr-only", labelFor(hour) + (isBest ? ", best time" : "")),
     make("strong", "hour-temp", degrees(hour.temp)),
-    make("span", "hour-rain", hour.rain + "% rain"),
+    make("span", "hour-rain", hour.rainChance + "% rain"),
     makeScoreBar(score),
     make("span", "hour-score", score)
   );
@@ -241,26 +307,14 @@ function makeScoreBar(score) {
   return svg;
 }
 
-function renderForecast() {
-  const daily = weather.daily;
-  byId("forecast-row").replaceChildren(...daily.time.map((date, i) => {
-    const [label, icon] = describe(daily.weather_code[i]);
-    const card = make("article", i === 0 ? "forecast-card today" : "forecast-card");
-    const iconBox = make("span", "forecast-icon", icon);
-    iconBox.setAttribute("aria-hidden", "true");
-    const temps = make("p", "forecast-temps");
-    temps.append(
-      make("span", "high", degrees(daily.temperature_2m_max[i])), " ",
-      make("span", "low", degrees(daily.temperature_2m_min[i]))
-    );
-    card.append(
-      make("h3", "forecast-day", i === 0 ? "Today" : formatTime(date + "T12:00", { weekday: "short" })),
-      iconBox,
-      make("p", "forecast-condition", label),
-      temps
-    );
-    return card;
-  }));
+function renderForecast(days) {
+  byId("forecast-row").innerHTML = days.map((day, i) => `
+    <article class="forecast-card${i === 0 ? " today" : ""}">
+      <h3 class="forecast-day">${i === 0 ? "Today" : formatTime(day.date + "T12:00", { weekday: "short" })}</h3>
+      <span class="forecast-icon" aria-hidden="true">${getWeatherEmoji(day.condition)}</span>
+      <p class="forecast-condition">${labelFor(day)}</p>
+      <p class="forecast-temps"><span class="high">${degrees(day.high)}</span> <span class="low">${degrees(day.low)}</span></p>
+    </article>`).join("");
 }
 
 // ---------- Loading data ----------
@@ -287,7 +341,7 @@ function showProblem(error) {
   const message = error instanceof TypeError
     ? "Could not reach the weather service. Check your connection and try again."
     : error.message;
-  setStatus(message + (weather ? "" : " Showing sample data."), true);
+  setStatus(message + (weather === sampleWeather ? " Showing sample data." : ""), true);
 }
 
 async function loadWeather(city) {
@@ -306,9 +360,9 @@ async function loadWeather(city) {
       forecast_hours: 24
     }));
     if (request !== latestRequest) return; // the visitor has already picked another city
-    weather = data;
+    weather = toWeather(data, city);
     place = city;
-    document.querySelectorAll("[data-unit], [data-activity], #share-button").forEach(button => { button.disabled = false; });
+    byId("share-button").disabled = false;
     render();
     rememberPlace();
     setStatus("Live forecast updated at " + clock(data.current.time) + " local time");
@@ -328,7 +382,9 @@ async function searchAndLoad(query) {
     if (!city) throw new Error("We couldn't find that place. Try another city name.");
     await loadWeather(city);
   } catch (error) {
-    if (request === latestRequest) showProblem(error);
+    if (request !== latestRequest) return;
+    showProblem(error);
+    setSearchMessage(byId("status-message").textContent);
   }
 }
 
@@ -417,9 +473,10 @@ function moveHighlight(step) {
 }
 
 searchInput.addEventListener("input", () => {
+  setSearchMessage();
   clearTimeout(typingTimer);
   const query = searchInput.value.trim();
-  if (query.length < 2) return closeSuggestions();
+  if (query.length < 2 || sampleOnly) return closeSuggestions();
   // Wait until typing pauses, so we don't send a request for every letter
   typingTimer = setTimeout(async () => {
     const cities = await findCities(query, 5).catch(() => []);
@@ -434,20 +491,25 @@ searchInput.addEventListener("keydown", event => {
   if (event.key === "ArrowUp") { event.preventDefault(); moveHighlight(highlighted < 0 ? 0 : -1); }
 });
 
-searchInput.addEventListener("blur", closeSuggestions);
+searchInput.addEventListener("blur", () => { closeSuggestions(); setSearchMessage(); });
 
 // ---------- Buttons ----------
 byId("weather-search").addEventListener("submit", event => {
   event.preventDefault();
   if (highlighted >= 0) return chooseSuggestion(highlighted);
   const query = searchInput.value.trim();
+  if (!query) {
+    setSearchMessage("Type a city name first, for example Minna.");
+    return searchInput.focus();
+  }
   searchInput.value = "";
+  setSearchMessage();
   closeSuggestions();
-  if (query) searchAndLoad(query);
+  showCity(query);
 });
 
 document.querySelectorAll("[data-city]").forEach(button => {
-  button.addEventListener("click", () => searchAndLoad(button.dataset.city));
+  button.addEventListener("click", () => showCity(button.dataset.city));
 });
 
 // Mark one button in a group as chosen.
@@ -503,12 +565,25 @@ byId("location-button").addEventListener("click", () => {
 });
 
 // ---------- Start ----------
+// Add ?sample to the address to work with the sample data only. Nothing is requested from the internet.
+const sampleOnly = new URLSearchParams(location.search).has("sample");
+
+function showCity(name) {
+  if (!sampleOnly) return searchAndLoad(name);
+  weather = { ...weather, place: { name } };
+  render();
+  setStatus("Showing sample data under the name " + name);
+}
+
 // Use the city in a shared link, then the last city viewed, then Lagos.
 function start() {
+  if (sampleOnly) return setStatus("Showing sample data");
   const city = placeFromLink() || load("place");
   return city ? loadWeather(city) : searchAndLoad("Lagos");
 }
 
 if (load("unit") === "fahrenheit") { unit = "fahrenheit"; press("unit", unit); }
 if (Object.hasOwn(activities, load("activity"))) { activity = load("activity"); press("activity", activity); }
+weather = sampleWeather; // something to look at while the live forecast loads
+render();
 start();

@@ -1,4 +1,6 @@
-# WeatherNow — Live Weather Dashboard
+# WeatherNow: City Weather Dashboard
+
+**Live:** https://weather-row.vercel.app
 
 WeatherNow is a responsive weather experience built with semantic HTML, modern CSS and vanilla JavaScript. It turns live forecast data into a clear, approachable dashboard for planning the day.
 
@@ -6,6 +8,17 @@ WeatherNow is a responsive weather experience built with semantic HTML, modern C
 Most weather apps show numbers and leave you to work out what they mean. WeatherNow answers a question: **when is the best time to go out?**
 
 Pick a walk, a run, drying laundry or a picnic. Each of the next 24 hours starts with 100 points and loses points for rain, uncomfortable temperatures, strong wind, darkness, storms and strong sun (or damp air, for laundry). The app then finds the run of hours with the best average score. The rules are in `scoreHour` and `findBestWindow` in `script.js`.
+
+## How it is built (week 2)
+Data and display are separate. Every number, card and icon is drawn by JavaScript from one object, `sampleWeather` in `script.js`, which has a `current` object and a `daily` list of 7 days.
+
+- `renderCurrent(data)` and `renderForecast(days)` draw the page. There are no weather values in the HTML.
+- `getWeatherEmoji(condition)` turns words such as `"sunny"`, `"cloudy"` and `"rain"` into an emoji.
+- Temperatures are stored in Celsius. `toFahrenheit(c)` converts them only when they are shown, so switching °C and °F never changes the data.
+- An empty search shows a message instead of doing nothing.
+- `toWeather()` turns live data into the same shape, so the render functions work for both.
+
+**Try it with the sample data only:** add `?sample` to the address, then change a value in `sampleWeather` and refresh.
 
 ## Experience
 - City suggestions while you type, with full keyboard support.
@@ -17,7 +30,7 @@ Pick a walk, a run, drying laundry or a picnic. Each of the next 24 hours starts
 - Scrollable 24-hour outlook with hourly temperature, weather condition and precipitation probability.
 - Seven-day forecast with daily highs, lows and conditions, in a row that scrolls sideways on small screens.
 - A sky scene that changes with the weather and between day and night.
-- Sample data in the HTML, clearly labelled, so the layout is complete before live data arrives or if it fails.
+- Sample data, clearly labelled, so the page is complete before live data arrives or if it fails.
 - Celsius and Fahrenheit temperature display.
 - UV index, cloud cover, atmospheric pressure, and a sunrise-to-sunset arc showing where the sun is now.
 - Refresh control, loading feedback and clear error states.

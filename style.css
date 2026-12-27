@@ -49,6 +49,7 @@ button:disabled { cursor: default; }
 .search-form input::placeholder { color: var(--muted); }
 .search-form button { background: var(--accent); color: var(--ink); }
 .suggestions { position: absolute; top: calc(100% + 8px); left: 0; right: 0; margin: 0; padding: 6px; border-radius: var(--radius); background: #fff; color: var(--ink); list-style: none; box-shadow: 0 12px 30px #0a163455; }
+.search-message { position: absolute; top: calc(100% + 8px); left: 0; right: 0; padding: 11px 18px; border-radius: var(--radius); background: #fff; color: #b3261e; font-weight: 600; box-shadow: 0 12px 30px #0a163455; }
 .suggestion { padding: 11px 14px; border-radius: 10px; cursor: pointer; }
 .suggestion:hover, .suggestion[aria-selected="true"] { background: var(--panel); }
 .location-button { border: 1px solid #ffffff80; background: none; color: #fff; }
