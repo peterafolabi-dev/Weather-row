@@ -2,6 +2,8 @@
 
 **Live:** https://weather-row.vercel.app
 
+![WeatherNow on a computer: the weather now, saved cities and the day planner](demo/screenshot.png)
+
 WeatherNow is a responsive weather experience built with semantic HTML, modern CSS and vanilla JavaScript. It turns live forecast data into a clear, approachable dashboard for planning the day.
 
 ## The day planner
@@ -28,10 +30,17 @@ Searching a city makes two requests, one after the other: `getCoordinates(city)`
 - With no network, a message explains it and the last weather stays on the page.
 - `getWeatherEmoji` reads Open-Meteo's `weather_code` numbers.
 
+## Saved cities (week 4)
+- **Save city** keeps the city you are looking at as a button under the weather. One press loads it again, using its stored coordinates.
+- The list is kept in `localStorage`, so it is still there after the browser is closed.
+- The same place cannot be saved twice, even under another name, because places are compared by their coordinates.
+- Each saved city has its own remove button. Everything works with a keyboard.
+- Broken saved data is ignored, so it can never stop the app from opening.
+
 ## Experience
 - City suggestions while you type, with full keyboard support.
 - A Share button, and links that open straight to a city.
-- Remembers your last city, temperature unit and activity.
+- Remembers your last city, saved cities, temperature unit and activity.
 - Live current conditions with temperature, feels-like temperature, humidity, wind and rain probability.
 - Search for cities around the world, plus one-tap popular city shortcuts.
 - Optional browser geolocation, requested only after the visitor selects **My location**.
@@ -54,7 +63,7 @@ Searching a city makes two requests, one after the other: `getCoordinates(city)`
 Open `index.html` in a browser or serve the folder with a local development server. Open-Meteo's public endpoints do not require an API key.
 
 ## Data and privacy
-Weather data is requested from Open-Meteo when the page loads or a visitor searches for a place. Browser location permission is requested only after the visitor clicks **My location**. Your own coordinates are used only for the weather request: they are never saved or put in the share link. The last city you searched for, your unit and your activity are saved in your browser. Geolocation requires HTTPS or localhost.
+Weather data is requested from Open-Meteo when the page loads or a visitor searches for a place. Browser location permission is requested only after the visitor clicks **My location**. Your own coordinates are used only for the weather request: they are never saved or put in the share link. The last city you searched for, the cities you save, your unit and your activity are saved in your browser. Geolocation requires HTTPS or localhost.
 
 ## Author
 Afolabi Peter

@@ -34,7 +34,10 @@
 
     <main class="current wrap" aria-label="Current weather">
       <div class="current-copy">
-        <h1 class="current-city" id="current-city"></h1>
+        <div class="city-line">
+          <h1 class="current-city" id="current-city"></h1>
+          <button class="save-button" id="save-button" type="button" hidden>Save city</button>
+        </div>
         <p class="local-date" id="local-date"></p>
         <p class="current-temp" id="temperature"></p>
         <p class="current-condition"><span id="weather-visual" aria-hidden="true"></span> <span id="condition"></span></p>
@@ -74,6 +77,10 @@
   </div>
 
   <div class="content wrap">
+    <div class="saved" id="saved-area" hidden>
+      <h2 id="saved-heading">Your cities</h2>
+      <ul class="chips" id="saved-cities" aria-labelledby="saved-heading"></ul>
+    </div>
     <div class="toolbar">
       <nav class="quick-cities" aria-label="Popular cities">
         <button type="button" data-city="Lagos">Lagos</button>

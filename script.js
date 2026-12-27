@@ -199,6 +199,7 @@ function render() {
   renderCurrent(weather);
   renderPlanner(weather.hourly);
   renderForecast(weather.daily);
+  renderSaved();
 }
 
 function renderCurrent(data) {
@@ -450,6 +451,60 @@ async function share() {
     if (error.name !== "AbortError") setStatus("Could not share. Copy the address from your browser instead.", true);
   }
 }
+
+// ---------- Saved cities ----------
+// Old or broken data in the browser is ignored, so it can never stop the app from opening.
+const isCity = city => city && typeof city.name === "string" && Number.isFinite(city.latitude) && Number.isFinite(city.longitude);
+const stored = load("saved");
+let savedCities = Array.isArray(stored) ? stored.filter(isCity) : [];
+
+// Two cities are the same if they are at the same spot, whatever their names say.
+const sameSpot = (a, b) => Math.abs(a.latitude - b.latitude) < 0.01 && Math.abs(a.longitude - b.longitude) < 0.01;
+const isSaved = city => savedCities.some(saved => sameSpot(saved, city));
+
+function updateSaved(cities) {
+  savedCities = cities;
+  save("saved", cities);
+  renderSaved();
+}
+
+function saveCity() {
+  if (!place || place.isPrivate || isSaved(place)) return;
+  const { name, admin1, country, latitude, longitude } = place;
+  updateSaved([...savedCities, { name, admin1, country, latitude, longitude }]);
+  setStatus(name + " saved. It will be here next time.");
+}
+
+function removeCity(city) {
+  updateSaved(savedCities.filter(saved => !sameSpot(saved, city)));
+  setStatus(city.name + " removed");
+  (byId("saved-cities").querySelector("button") || byId("city-search")).focus();
+}
+
+function renderSaved() {
+  const canSave = place && !place.isPrivate;
+  const button = byId("save-button");
+  button.hidden = !canSave;
+  button.disabled = Boolean(canSave && isSaved(place));
+  button.textContent = button.disabled ? "Saved" : "Save city";
+
+  byId("saved-area").hidden = savedCities.length === 0;
+  byId("saved-cities").replaceChildren(...savedCities.map(city => {
+    const chip = make("li", "chip");
+    const open = make("button", "chip-open", city.name);
+    const remove = make("button", "chip-remove", "×");
+    open.type = remove.type = "button";
+    open.title = placeLabel(city);
+    if (place && sameSpot(place, city)) open.setAttribute("aria-current", "true");
+    remove.setAttribute("aria-label", "Remove " + city.name);
+    open.addEventListener("click", () => loadWeather(city)); // the coordinates are stored, so no search is needed
+    remove.addEventListener("click", () => removeCity(city));
+    chip.append(open, remove);
+    return chip;
+  }));
+}
+
+byId("save-button").addEventListener("click", saveCity);
 
 // ---------- City suggestions ----------
 const searchInput = byId("city-search");
